@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Question, PaperKey, PAPERS } from "@/lib/types";
-import { ClockIcon, AlertIcon, CheckIcon, XIcon } from "@/components/icons";
+import { ClockIcon, AlertIcon, CheckIcon, XIcon, ChevronDownIcon } from "@/components/icons";
 import Footer from "@/components/footer";
 
 type Opt = "A" | "B" | "C" | "D";
@@ -152,32 +152,32 @@ function ExamSessionInner() {
     <div className="min-h-screen bg-gray-50 flex flex-col">
       {/* Header */}
       <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-8 py-4 flex items-center justify-between gap-6">
-          <div className="min-w-0">
-            <p className="font-semibold text-[#1a4731] truncate">{sec.label}</p>
-            <p className="text-sm text-gray-400">Question {flatIdx + 1} of {totalQuestions} · {answeredCount} answered</p>
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-3 sm:py-4 flex items-center justify-between gap-3 sm:gap-6">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-[#1a4731] text-sm sm:text-base truncate">{sec.label}</p>
+            <p className="text-xs text-gray-400">Q{flatIdx + 1}/{totalQuestions} · {answeredCount} done</p>
           </div>
-          <div className={`flex items-center gap-2 font-mono font-bold text-base px-4 py-2 rounded-xl flex-shrink-0 ${isLowTime ? "bg-red-100 text-red-600 animate-pulse" : "bg-green-100 text-green-700"}`}>
-            <ClockIcon className="w-4 h-4" />
+          <div className={`flex items-center gap-1.5 font-mono font-bold text-sm sm:text-base px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl flex-shrink-0 ${isLowTime ? "bg-red-100 text-red-600 animate-pulse" : "bg-green-100 text-green-700"}`}>
+            <ClockIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             {fmt(timeLeft)}
           </div>
-          <button onClick={() => submit(false)} className="bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hidden sm:block transition-colors">
+          <button onClick={() => submit(false)} className="bg-red-500 hover:bg-red-600 text-white text-xs sm:text-sm font-semibold px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl transition-colors flex-shrink-0">
             Submit
           </button>
         </div>
-        <div className="h-1.5 bg-gray-100">
+        <div className="h-1 sm:h-1.5 bg-gray-100">
           <div className="h-full bg-[#1a4731] transition-all" style={{ width: `${((flatIdx + 1) / totalQuestions) * 100}%` }} />
         </div>
       </header>
 
-      <div className="flex flex-col lg:flex-row max-w-6xl mx-auto w-full px-8 py-8 gap-8 flex-1">
+      <div className="flex flex-col lg:flex-row max-w-6xl mx-auto w-full px-4 sm:px-8 py-4 sm:py-8 gap-4 sm:gap-8 flex-1">
         {/* Question panel */}
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           {/* Section tabs */}
-          <div className="flex items-center gap-2 mb-5 flex-wrap">
+          <div className="flex items-center gap-2 mb-4 sm:mb-5 flex-wrap">
             {sections.map((s, i) => (
               <button key={i} onClick={() => { setSectionIdx(i); setQIdx(0); }}
-                className={`text-sm px-4 py-2 rounded-full font-semibold transition-all ${
+                className={`text-xs sm:text-sm px-3 sm:px-4 py-1.5 sm:py-2 rounded-full font-semibold transition-all ${
                   i === sectionIdx ? "bg-[#1a4731] text-white" : "bg-white border border-gray-200 text-gray-500 hover:border-gray-300"
                 }`}
               >
@@ -186,47 +186,47 @@ function ExamSessionInner() {
             ))}
           </div>
 
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8">
-            <div className="flex justify-between text-sm text-gray-400 mb-6">
-              <span className="font-semibold uppercase tracking-wider">Question {qIdx + 1} / {sec.questions.length}</span>
-              <span>{sec.label}</span>
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-100 shadow-sm p-4 sm:p-8">
+            <div className="flex justify-between text-xs sm:text-sm text-gray-400 mb-4 sm:mb-6">
+              <span className="font-semibold uppercase tracking-wider">Q {qIdx + 1} / {sec.questions.length}</span>
+              <span className="truncate ml-2">{sec.label}</span>
             </div>
 
-            <p className="text-gray-800 font-medium text-lg leading-relaxed mb-8">{q.question}</p>
+            <p className="text-gray-800 font-medium text-base sm:text-lg leading-relaxed mb-5 sm:mb-8">{q.question}</p>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5 sm:space-y-3">
               {OPTS.map((opt, i) => {
                 const key = `${sectionIdx}-${qIdx}`;
                 const chosen = answers[key] === opt;
                 return (
                   <button key={opt} onClick={() => setAnswers((prev) => ({ ...prev, [key]: opt }))}
-                    className={`w-full flex items-center gap-4 border-2 rounded-2xl px-5 py-4 text-left text-base transition-all ${
+                    className={`w-full flex items-center gap-3 sm:gap-4 border-2 rounded-xl sm:rounded-2xl px-4 sm:px-5 py-3 sm:py-4 text-left text-sm sm:text-base transition-all active:scale-[0.99] ${
                       chosen ? "border-[#1a4731] bg-[#1a4731]/5 text-[#1a4731] font-semibold" : "border-gray-200 hover:border-gray-300 text-gray-700"
                     }`}
                   >
-                    <span className={`flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
+                    <span className={`flex-shrink-0 w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
                       chosen ? "bg-[#1a4731] text-white" : "bg-gray-100 text-gray-500"
                     }`}>
                       {opt}
                     </span>
-                    {q.options[i]}
+                    <span className="flex-1">{q.options[i]}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex gap-4 mt-10">
+            <div className="flex gap-3 sm:gap-4 mt-6 sm:mt-10">
               <button disabled={isFirst} onClick={goPrev}
-                className="flex-1 border-2 border-gray-200 text-gray-600 py-3.5 rounded-2xl text-sm font-semibold hover:border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="flex-1 border-2 border-gray-200 text-gray-600 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl text-sm font-semibold hover:border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 Previous
               </button>
               {isLast ? (
-                <button onClick={() => submit(false)} className="flex-1 bg-red-600 hover:bg-red-700 text-white py-3.5 rounded-2xl text-sm font-semibold transition-colors">
+                <button onClick={() => submit(false)} className="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 sm:py-3.5 rounded-xl sm:rounded-2xl text-sm font-semibold transition-colors">
                   Submit Exam
                 </button>
               ) : (
-                <button onClick={goNext} className="flex-1 bg-[#1a4731] hover:bg-[#143826] text-white py-3.5 rounded-2xl text-sm font-semibold transition-colors">
+                <button onClick={goNext} className="flex-1 bg-[#1a4731] hover:bg-[#143826] text-white py-3 sm:py-3.5 rounded-xl sm:rounded-2xl text-sm font-semibold transition-colors">
                   Next
                 </button>
               )}
@@ -234,16 +234,49 @@ function ExamSessionInner() {
           </div>
         </div>
 
-        {/* Navigator sidebar */}
+        {/* Navigator — collapsible on mobile, sidebar on desktop */}
         <aside className="lg:w-72">
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sticky top-24">
+          <details className="lg:hidden bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+            <summary className="px-4 py-3 font-semibold text-sm text-gray-700 cursor-pointer list-none flex items-center justify-between">
+              <span>Question Navigator ({answeredCount}/{totalQuestions} answered)</span>
+              <ChevronDownIcon className="w-4 h-4 text-gray-400" />
+            </summary>
+            <div className="px-4 pb-4">
+              {sections.map((s, si) => (
+                <div key={si} className="mb-3">
+                  <p className="text-xs text-gray-400 font-semibold mb-1.5 truncate">{s.label.split("—")[1]?.trim() ?? s.label}</p>
+                  <div className="grid grid-cols-10 gap-1">
+                    {s.questions.map((_, qi) => {
+                      const key = `${si}-${qi}`;
+                      const isActive = si === sectionIdx && qi === qIdx;
+                      return (
+                        <button key={qi} onClick={() => { setSectionIdx(si); setQIdx(qi); }}
+                          className={`w-7 h-7 rounded-md text-xs font-semibold transition-all ${
+                            isActive ? "bg-[#1a4731] text-white"
+                            : answers[key] ? "bg-green-100 text-green-700"
+                            : "bg-gray-100 text-gray-400"
+                          }`}
+                        >
+                          {qi + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <button onClick={() => submit(false)} className="w-full mt-3 bg-red-600 text-white py-2 rounded-xl text-sm font-semibold">
+                Submit Exam
+              </button>
+            </div>
+          </details>
+
+          {/* Desktop sticky sidebar */}
+          <div className="hidden lg:block bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sticky top-24">
             <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Navigator</h3>
             {sections.map((s, si) => (
               <div key={si} className="mb-5">
-                <p className="text-xs text-gray-400 font-semibold mb-2 truncate">
-                  {s.label.split("—")[1]?.trim() ?? s.label}
-                </p>
-                <div className="grid grid-cols-8 lg:grid-cols-6 gap-1.5">
+                <p className="text-xs text-gray-400 font-semibold mb-2 truncate">{s.label.split("—")[1]?.trim() ?? s.label}</p>
+                <div className="grid grid-cols-6 gap-1.5">
                   {s.questions.map((_, qi) => {
                     const key = `${si}-${qi}`;
                     const isActive = si === sectionIdx && qi === qIdx;
@@ -262,18 +295,10 @@ function ExamSessionInner() {
                 </div>
               </div>
             ))}
-
             <div className="space-y-2 text-sm text-gray-400 mt-2 mb-5">
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-sm bg-green-100 border border-green-200" />
-                Answered ({answeredCount})
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-sm bg-gray-100 border border-gray-200" />
-                Unanswered ({totalQuestions - answeredCount})
-              </div>
+              <div className="flex items-center gap-2"><span className="w-3.5 h-3.5 rounded-sm bg-green-100 border border-green-200" />Answered ({answeredCount})</div>
+              <div className="flex items-center gap-2"><span className="w-3.5 h-3.5 rounded-sm bg-gray-100 border border-gray-200" />Unanswered ({totalQuestions - answeredCount})</div>
             </div>
-
             <button onClick={() => submit(false)} className="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors">
               Submit Exam
             </button>
@@ -283,23 +308,23 @@ function ExamSessionInner() {
 
       {/* Confirm modal */}
       {showConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
-          <div className="bg-white rounded-3xl shadow-2xl p-10 max-w-md w-full text-center">
-            <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center mx-auto mb-5">
-              <AlertIcon className="w-7 h-7" />
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 px-0 sm:px-6">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 sm:p-10 w-full sm:max-w-md text-center">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center mx-auto mb-4 sm:mb-5">
+              <AlertIcon className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
-            <h2 className="text-xl font-bold text-gray-800 mb-2">Submit Exam?</h2>
-            <p className="text-gray-500 mb-1">
+            <h2 className="text-lg sm:text-xl font-bold text-gray-800 mb-2">Submit Exam?</h2>
+            <p className="text-gray-500 text-sm sm:text-base mb-1">
               Answered: <strong>{answeredCount}</strong> / <strong>{totalQuestions}</strong>
             </p>
             {totalQuestions - answeredCount > 0 && (
               <p className="text-red-500 text-sm">{totalQuestions - answeredCount} question(s) unanswered.</p>
             )}
-            <div className="flex gap-4 mt-8">
-              <button onClick={() => setShowConfirm(false)} className="flex-1 border-2 border-gray-200 text-gray-600 py-3 rounded-2xl font-medium">
+            <div className="flex gap-3 sm:gap-4 mt-6 sm:mt-8">
+              <button onClick={() => setShowConfirm(false)} className="flex-1 border-2 border-gray-200 text-gray-600 py-3 rounded-2xl text-sm font-medium">
                 Keep Going
               </button>
-              <button onClick={() => submit(true)} className="flex-1 bg-red-600 text-white py-3 rounded-2xl font-semibold">
+              <button onClick={() => submit(true)} className="flex-1 bg-red-600 text-white py-3 rounded-2xl text-sm font-semibold">
                 Submit Now
               </button>
             </div>
