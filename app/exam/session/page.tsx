@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useCallback, useRef, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Question, PaperKey, PAPERS } from "@/lib/types";
 import { ClockIcon, AlertIcon, CheckIcon, XIcon } from "@/components/icons";
@@ -14,7 +15,14 @@ function fmt(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export default function ExamSession() {
+const PageSpinner = () => (
+  <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="w-10 h-10 border-2 border-[#1a4731] border-t-transparent rounded-full animate-spin" />
+  </div>
+);
+
+// Inner component that safely uses useSearchParams inside Suspense
+function ExamSessionInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, hydrated } = useAuth();
@@ -300,5 +308,14 @@ export default function ExamSession() {
       )}
       <Footer />
     </div>
+  );
+}
+
+// Wrap in Suspense so useSearchParams doesn't break static prerendering
+export default function ExamSession() {
+  return (
+    <Suspense fallback={<PageSpinner />}>
+      <ExamSessionInner />
+    </Suspense>
   );
 }

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { SubjectKey, PAPERS, PaperKey } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/questions?papers=paper1,paper2
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;

@@ -3,6 +3,8 @@ import { getDb } from "@/lib/mongodb";
 import { StoredResult } from "@/lib/types";
 import { ObjectId } from "mongodb";
 
+export const dynamic = "force-dynamic";
+
 // POST /api/results — save a result
 export async function POST(req: NextRequest) {
   const body: StoredResult = await req.json();

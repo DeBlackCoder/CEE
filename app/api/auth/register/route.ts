@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(req: NextRequest) {
   const { fullName, password } = await req.json();
 

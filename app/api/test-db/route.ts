@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   // Show which URI format is being used (mask credentials)
   const raw = process.env.MONGODB_URI ?? "";
