@@ -41,17 +41,59 @@ function ExamSessionInner() {
   const [submitting, setSubmitting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const startedAt = useRef(Date.now());
+  const examLocked = useRef(false); // true once submit has been triggered
 
   useEffect(() => {
     if (!hydrated) return;
     if (!user) { router.replace("/auth"); return; }
+
+    // ── Guard: if this exam was already submitted, send to results immediately ──
+    if (sessionStorage.getItem("cce_exam_submitted") === "1") {
+      // Results are still in sessionStorage — go show them
+      if (sessionStorage.getItem("cce_result")) {
+        router.replace("/exam/results");
+      } else {
+        router.replace("/dashboard");
+      }
+      return;
+    }
+
     if (papers.length === 0) { router.replace("/exam/start"); return; }
+
     fetch(`/api/questions?papers=${papersParam}`)
       .then((r) => r.json())
       .then((d) => { if (d.error) { setError(d.error); return; } setSections(d.sections); startedAt.current = Date.now(); })
       .catch(() => setError("Failed to load questions."))
       .finally(() => setLoading(false));
   }, [hydrated]);
+
+  // ── Block browser back button and accidental page refresh during exam ──
+  useEffect(() => {
+    if (loading) return;
+
+    // Push a dummy state so back button hits it first
+    window.history.pushState(null, "", window.location.href);
+
+    const handlePop = () => {
+      if (examLocked.current) return; // already submitted — let it navigate
+      // Push the state back again to trap the back button
+      window.history.pushState(null, "", window.location.href);
+    };
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (examLocked.current) return;
+      e.preventDefault();
+      e.returnValue = "Your exam is still in progress. Are you sure you want to leave?";
+    };
+
+    window.addEventListener("popstate", handlePop);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("popstate", handlePop);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [loading]);
 
   useEffect(() => {
     if (loading || submitting || timeLeft <= 0) {
@@ -67,6 +109,10 @@ function ExamSessionInner() {
     if (!auto && !showConfirm) { setShowConfirm(true); return; }
     setSubmitting(true);
     setShowConfirm(false);
+
+    // Lock the exam immediately — prevents any back-navigation re-entry
+    examLocked.current = true;
+    sessionStorage.setItem("cce_exam_submitted", "1");
 
     const timeTaken = Math.floor((Date.now() - startedAt.current) / 1000);
     let totalScore = 0, totalQ = 0;
@@ -96,7 +142,9 @@ function ExamSessionInner() {
     } catch {
       sessionStorage.setItem("cce_result", JSON.stringify(result));
     }
-    router.push("/exam/results");
+
+    // Replace history entry so the session page is no longer in the back stack
+    router.replace("/exam/results");
   }, [submitting, showConfirm, sections, answers, user, papers, router]);
 
   if (!user) return null;

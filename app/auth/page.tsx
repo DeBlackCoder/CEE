@@ -114,6 +114,7 @@ export default function AuthPage() {
         <div className="relative z-10 space-y-2">
           <p className="text-white/70 text-base font-semibold">
             Powered by <span className="text-white font-bold">Avulex Technologies</span>
+            <a href="https://www.avulextech.site/">AvulexTech.site</a>
           </p>
           <p className="text-white/50 text-base">
             Built for God&apos;s love — <span className="text-white/80 font-semibold">Ojie Wahua</span>

@@ -28,6 +28,8 @@ export default function ResultsPage() {
     const raw = sessionStorage.getItem("cce_result");
     if (!raw) { router.replace("/exam/start"); return; }
     setResult(JSON.parse(raw));
+    // Clear the exam lock so the user can start a fresh exam later
+    sessionStorage.removeItem("cce_exam_submitted");
   }, [router]);
 
   if (!result) return (
@@ -126,7 +128,10 @@ export default function ResultsPage() {
             </Link>
             <Link
               href="/exam/start"
-              onClick={() => sessionStorage.removeItem("cce_result")}
+              onClick={() => {
+                sessionStorage.removeItem("cce_result");
+                sessionStorage.removeItem("cce_exam_submitted");
+              }}
               className="flex-1 bg-[#1a4731] hover:bg-[#143826] text-white font-semibold py-3 rounded-xl transition-colors text-center text-sm"
             >
               Take Another Exam
