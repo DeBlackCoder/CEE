@@ -1,0 +1,304 @@
+"use client";
+
+import { useEffect, useState, useCallback, useRef } from "react";import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
+import { Question, PaperKey, PAPERS } from "@/lib/types";
+import { ClockIcon, AlertIcon, CheckIcon, XIcon } from "@/components/icons";
+import Footer from "@/components/footer";
+
+type Opt = "A" | "B" | "C" | "D";
+type Answers = Record<string, Opt>;
+interface Section { subject: string; label: string; questions: Question[] }
+
+function fmt(s: number) {
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+export default function ExamSession() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, hydrated } = useAuth();
+
+  const papersParam = searchParams.get("papers") ?? "";
+  const papers = papersParam.split(",").filter((p) => p in PAPERS) as PaperKey[];
+  const totalTime = papers.reduce((a, p) => a + PAPERS[p].timeMinutes * 60, 0);
+
+  const [sections, setSections] = useState<Section[]>([]);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [sectionIdx, setSectionIdx] = useState(0);
+  const [qIdx, setQIdx] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(totalTime);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const startedAt = useRef(Date.now());
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!user) { router.replace("/auth"); return; }
+    if (papers.length === 0) { router.replace("/exam/start"); return; }
+    fetch(`/api/questions?papers=${papersParam}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.error) { setError(d.error); return; } setSections(d.sections); startedAt.current = Date.now(); })
+      .catch(() => setError("Failed to load questions."))
+      .finally(() => setLoading(false));
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (loading || submitting || timeLeft <= 0) {
+      if (timeLeft <= 0 && !loading) submit(true);
+      return;
+    }
+    const t = setTimeout(() => setTimeLeft((v) => v - 1), 1000);
+    return () => clearTimeout(t);
+  });
+
+  const submit = useCallback(async (auto = false) => {
+    if (submitting) return;
+    if (!auto && !showConfirm) { setShowConfirm(true); return; }
+    setSubmitting(true);
+    setShowConfirm(false);
+
+    const timeTaken = Math.floor((Date.now() - startedAt.current) / 1000);
+    let totalScore = 0, totalQ = 0;
+
+    const sectionResults = sections.map((sec, si) => {
+      const breakdown = sec.questions.map((q, qi) => {
+        const chosen = answers[`${si}-${qi}`] ?? null;
+        const correct = chosen === q.answer;
+        if (correct) totalScore++;
+        totalQ++;
+        return { question: q.question, options: q.options, chosen, answer: q.answer, correct };
+      });
+      return { subject: sec.subject, label: sec.label, score: breakdown.filter((b) => b.correct).length, total: sec.questions.length, breakdown };
+    });
+
+    const result = {
+      userId: user!._id, fullName: user!.fullName, papers,
+      totalQuestions: totalQ, score: totalScore,
+      percentage: Math.round((totalScore / totalQ) * 100),
+      timeTaken, takenAt: new Date(), sections: sectionResults,
+    };
+
+    try {
+      const res = await fetch("/api/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result) });
+      const data = await res.json();
+      sessionStorage.setItem("cce_result", JSON.stringify({ ...result, _id: data.id }));
+    } catch {
+      sessionStorage.setItem("cce_result", JSON.stringify(result));
+    }
+    router.push("/exam/results");
+  }, [submitting, showConfirm, sections, answers, user, papers, router]);
+
+  if (!user) return null;
+
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="text-center">
+        <div className="w-10 h-10 border-2 border-[#1a4731] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-gray-500 font-medium">Loading questions…</p>
+      </div>
+    </div>
+  );
+
+  if (error) return (
+    <div className="min-h-screen flex items-center justify-center px-6 bg-gray-50">
+      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-10 max-w-md text-center">
+        <div className="w-14 h-14 rounded-full bg-red-100 text-red-500 flex items-center justify-center mx-auto mb-5">
+          <AlertIcon className="w-7 h-7" />
+        </div>
+        <p className="font-bold text-gray-800 text-lg mb-2">Could not load questions</p>
+        <p className="text-red-500 text-sm mb-5">{error}</p>
+        <button onClick={() => router.push("/exam/start")} className="bg-[#1a4731] text-white px-8 py-3 rounded-xl text-sm font-semibold">
+          Go Back
+        </button>
+      </div>
+    </div>
+  );
+
+  const sec = sections[sectionIdx];
+  const q = sec?.questions[qIdx];
+  const totalQuestions = sections.reduce((a, s) => a + s.questions.length, 0);
+  const answeredCount = Object.keys(answers).length;
+  const OPTS = ["A", "B", "C", "D"] as Opt[];
+  const isLowTime = timeLeft <= 300;
+
+  let flatIdx = 0;
+  for (let s = 0; s < sectionIdx; s++) flatIdx += sections[s].questions.length;
+  flatIdx += qIdx;
+
+  function goNext() {
+    if (qIdx < sec.questions.length - 1) { setQIdx(q => q + 1); return; }
+    if (sectionIdx < sections.length - 1) { setSectionIdx(s => s + 1); setQIdx(0); }
+  }
+  function goPrev() {
+    if (qIdx > 0) { setQIdx(q => q - 1); return; }
+    if (sectionIdx > 0) { const ps = sections[sectionIdx - 1]; setSectionIdx(s => s - 1); setQIdx(ps.questions.length - 1); }
+  }
+
+  const isFirst = sectionIdx === 0 && qIdx === 0;
+  const isLast = sectionIdx === sections.length - 1 && qIdx === sec.questions.length - 1;
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-8 py-4 flex items-center justify-between gap-6">
+          <div className="min-w-0">
+            <p className="font-semibold text-[#1a4731] truncate">{sec.label}</p>
+            <p className="text-sm text-gray-400">Question {flatIdx + 1} of {totalQuestions} · {answeredCount} answered</p>
+          </div>
+          <div className={`flex items-center gap-2 font-mono font-bold text-base px-4 py-2 rounded-xl flex-shrink-0 ${isLowTime ? "bg-red-100 text-red-600 animate-pulse" : "bg-green-100 text-green-700"}`}>
+            <ClockIcon className="w-4 h-4" />
+            {fmt(timeLeft)}
+          </div>
+          <button onClick={() => submit(false)} className="bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hidden sm:block transition-colors">
+            Submit
+          </button>
+        </div>
+        <div className="h-1.5 bg-gray-100">
+          <div className="h-full bg-[#1a4731] transition-all" style={{ width: `${((flatIdx + 1) / totalQuestions) * 100}%` }} />
+        </div>
+      </header>
+
+      <div className="flex flex-col lg:flex-row max-w-6xl mx-auto w-full px-8 py-8 gap-8 flex-1">
+        {/* Question panel */}
+        <div className="flex-1">
+          {/* Section tabs */}
+          <div className="flex items-center gap-2 mb-5 flex-wrap">
+            {sections.map((s, i) => (
+              <button key={i} onClick={() => { setSectionIdx(i); setQIdx(0); }}
+                className={`text-sm px-4 py-2 rounded-full font-semibold transition-all ${
+                  i === sectionIdx ? "bg-[#1a4731] text-white" : "bg-white border border-gray-200 text-gray-500 hover:border-gray-300"
+                }`}
+              >
+                {s.label.split("—")[0].trim()}
+              </button>
+            ))}
+          </div>
+
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8">
+            <div className="flex justify-between text-sm text-gray-400 mb-6">
+              <span className="font-semibold uppercase tracking-wider">Question {qIdx + 1} / {sec.questions.length}</span>
+              <span>{sec.label}</span>
+            </div>
+
+            <p className="text-gray-800 font-medium text-lg leading-relaxed mb-8">{q.question}</p>
+
+            <div className="space-y-3">
+              {OPTS.map((opt, i) => {
+                const key = `${sectionIdx}-${qIdx}`;
+                const chosen = answers[key] === opt;
+                return (
+                  <button key={opt} onClick={() => setAnswers((prev) => ({ ...prev, [key]: opt }))}
+                    className={`w-full flex items-center gap-4 border-2 rounded-2xl px-5 py-4 text-left text-base transition-all ${
+                      chosen ? "border-[#1a4731] bg-[#1a4731]/5 text-[#1a4731] font-semibold" : "border-gray-200 hover:border-gray-300 text-gray-700"
+                    }`}
+                  >
+                    <span className={`flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
+                      chosen ? "bg-[#1a4731] text-white" : "bg-gray-100 text-gray-500"
+                    }`}>
+                      {opt}
+                    </span>
+                    {q.options[i]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-4 mt-10">
+              <button disabled={isFirst} onClick={goPrev}
+                className="flex-1 border-2 border-gray-200 text-gray-600 py-3.5 rounded-2xl text-sm font-semibold hover:border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Previous
+              </button>
+              {isLast ? (
+                <button onClick={() => submit(false)} className="flex-1 bg-red-600 hover:bg-red-700 text-white py-3.5 rounded-2xl text-sm font-semibold transition-colors">
+                  Submit Exam
+                </button>
+              ) : (
+                <button onClick={goNext} className="flex-1 bg-[#1a4731] hover:bg-[#143826] text-white py-3.5 rounded-2xl text-sm font-semibold transition-colors">
+                  Next
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Navigator sidebar */}
+        <aside className="lg:w-72">
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sticky top-24">
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Navigator</h3>
+            {sections.map((s, si) => (
+              <div key={si} className="mb-5">
+                <p className="text-xs text-gray-400 font-semibold mb-2 truncate">
+                  {s.label.split("—")[1]?.trim() ?? s.label}
+                </p>
+                <div className="grid grid-cols-8 lg:grid-cols-6 gap-1.5">
+                  {s.questions.map((_, qi) => {
+                    const key = `${si}-${qi}`;
+                    const isActive = si === sectionIdx && qi === qIdx;
+                    return (
+                      <button key={qi} onClick={() => { setSectionIdx(si); setQIdx(qi); }}
+                        className={`w-8 h-8 rounded-lg text-xs font-semibold transition-all ${
+                          isActive ? "bg-[#1a4731] text-white"
+                          : answers[key] ? "bg-green-100 text-green-700"
+                          : "bg-gray-100 text-gray-400 hover:bg-gray-200"
+                        }`}
+                      >
+                        {qi + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <div className="space-y-2 text-sm text-gray-400 mt-2 mb-5">
+              <div className="flex items-center gap-2">
+                <span className="w-3.5 h-3.5 rounded-sm bg-green-100 border border-green-200" />
+                Answered ({answeredCount})
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3.5 h-3.5 rounded-sm bg-gray-100 border border-gray-200" />
+                Unanswered ({totalQuestions - answeredCount})
+              </div>
+            </div>
+
+            <button onClick={() => submit(false)} className="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors">
+              Submit Exam
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {/* Confirm modal */}
+      {showConfirm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6">
+          <div className="bg-white rounded-3xl shadow-2xl p-10 max-w-md w-full text-center">
+            <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center mx-auto mb-5">
+              <AlertIcon className="w-7 h-7" />
+            </div>
+            <h2 className="text-xl font-bold text-gray-800 mb-2">Submit Exam?</h2>
+            <p className="text-gray-500 mb-1">
+              Answered: <strong>{answeredCount}</strong> / <strong>{totalQuestions}</strong>
+            </p>
+            {totalQuestions - answeredCount > 0 && (
+              <p className="text-red-500 text-sm">{totalQuestions - answeredCount} question(s) unanswered.</p>
+            )}
+            <div className="flex gap-4 mt-8">
+              <button onClick={() => setShowConfirm(false)} className="flex-1 border-2 border-gray-200 text-gray-600 py-3 rounded-2xl font-medium">
+                Keep Going
+              </button>
+              <button onClick={() => submit(true)} className="flex-1 bg-red-600 text-white py-3 rounded-2xl font-semibold">
+                Submit Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <Footer />
+    </div>
+  );
+}
