@@ -30,6 +30,17 @@ export default function ResultsPage() {
     setResult(JSON.parse(raw));
     // Clear the exam lock so the user can start a fresh exam later
     sessionStorage.removeItem("cce_exam_submitted");
+
+    // Push a dummy history entry so the back button lands here first,
+    // then redirect to dashboard instead of going back to the exam session
+    window.history.pushState(null, "", window.location.href);
+
+    const handlePop = () => {
+      router.replace("/dashboard");
+    };
+
+    window.addEventListener("popstate", handlePop);
+    return () => window.removeEventListener("popstate", handlePop);
   }, [router]);
 
   if (!result) return (
